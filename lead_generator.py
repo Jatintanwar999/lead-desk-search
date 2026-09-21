@@ -80,3 +80,31 @@ def _load_config():
     if not isinstance(template, dict) or not template:
         raise ValueError("Add your selected provider's input_template to the local configuration.")
     return token, actor_id.replace("/", "~"), template
+
+
+def _render_input(template, clean):
+    replacements = {"query": clean["query"], "city": clean["city"],
+                    "search": preview_search(clean)["search_text"], "limit": clean["limit"]}
+    used = set()
+
+    def render(value, depth=0):
+        if depth > 12:
+            raise ValueError("The provider input template is too deeply nested.")
+        if isinstance(value, dict):
+            return {key: render(item, depth + 1) for key, item in value.items()}
+        if isinstance(value, list):
+            return [render(item, depth + 1) for item in value]
+        if not isinstance(value, str):
+            return value
+        tokens = re.findall(r"\{\{(.*?)\}\}", value)
+        if any(token not in replacements for token in tokens):
+            raise ValueError("The input template contains an unsupported placeholder.")
+        used.update(tokens)
+        if value == "{{limit}}":
+            return clean["limit"]
+        return re.sub(r"\{\{(.*?)\}\}", lambda match: str(replacements[match.group(1)]), value)
+
+    result = render(template)
+    if "limit" not in used or not ("search" in used or {"query", "city"}.issubset(used)):
+        raise ValueError("The input template must include {{limit}} and either {{search}} or both {{query}} and {{city}}.")
+    return result
