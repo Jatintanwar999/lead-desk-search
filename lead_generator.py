@@ -56,3 +56,27 @@ def validate_search(payload):
 def preview_search(clean):
     clean = validate_search(clean)
     return {**clean, "search_text": f"{clean['query']} in {clean['city']}"}
+
+
+def _load_config():
+    config = {}
+    if CONFIG_PATH.exists():
+        try:
+            if CONFIG_PATH.stat().st_size > 65536:
+                raise ValueError
+            config = json.loads(CONFIG_PATH.read_text(encoding="utf-8-sig"))
+        except (OSError, ValueError):
+            raise ValueError("The local provider configuration is not valid JSON.") from None
+        if not isinstance(config, dict):
+            raise ValueError("The local provider configuration must be a JSON object.")
+    token = os.environ.get("APIFY_API_TOKEN") or config.get("api_token", "")
+    actor_id = os.environ.get("APIFY_ACTOR_ID") or config.get("actor_id", "")
+    if not isinstance(token, str) or not token.strip() or any(char.isspace() for char in token):
+        raise ValueError("Set your own APIFY_API_TOKEN or api_token in the local configuration.")
+    if (not isinstance(actor_id, str) or len(actor_id) > 120
+            or not re.fullmatch(r"[A-Za-z0-9_-]+(?:[~/][A-Za-z0-9_-]+)?", actor_id)):
+        raise ValueError("Set your own valid APIFY_ACTOR_ID or actor_id in the local configuration.")
+    template = config.get("input_template")
+    if not isinstance(template, dict) or not template:
+        raise ValueError("Add your selected provider's input_template to the local configuration.")
+    return token, actor_id.replace("/", "~"), template
