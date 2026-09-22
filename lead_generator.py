@@ -108,3 +108,33 @@ def _render_input(template, clean):
     if "limit" not in used or not ("search" in used or {"query", "city"}.issubset(used)):
         raise ValueError("The input template must include {{limit}} and either {{search}} or both {{query}} and {{city}}.")
     return result
+
+
+class _NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def _request(token, endpoint, *, body=None, query=None):
+    """Send credentials only to the fixed HTTPS API; never echo upstream error bodies."""
+    url = API_BASE + endpoint
+    if query:
+        url += "?" + urlencode(query)
+    request = Request(url, data=json.dumps(body).encode("utf-8") if body is not None else None,
+                      headers={"Authorization": "Bearer " + token, "Content-Type": "application/json",
+                               "User-Agent": "LeadDesk/1.0"})
+    try:
+        with build_opener(_NoRedirect()).open(request, timeout=15) as response:
+            content = response.read(MAX_RESPONSE_BYTES + 1)
+        if len(content) > MAX_RESPONSE_BYTES:
+            raise RuntimeError("The provider response was too large.")
+        return json.loads(content)
+    except HTTPError as error:
+        code = error.code
+        error.close()
+        raise RuntimeError(f"Provider request failed (HTTP {code}). Check your provider console.") from None
+    except (URLError, OSError, TimeoutError):
+        extra = " A run may have started; check your provider console before retrying." if body is not None else ""
+        raise RuntimeError("Could not reach the provider." + extra) from None
+    except (ValueError, UnicodeDecodeError):
+        raise RuntimeError("The provider returned an invalid response.") from None
