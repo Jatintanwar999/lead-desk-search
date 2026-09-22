@@ -150,3 +150,44 @@ def _run_data(value):
     if not isinstance(value, dict) or not isinstance(value.get("data"), dict):
         raise RuntimeError("The provider returned an invalid run response.")
     return value["data"]
+
+
+def _abort(token, run_id):
+    try:
+        _request(token, f"actor-runs/{run_id}/abort", body={})
+    except RuntimeError:
+        return False
+    return True
+
+
+def _live_items(clean):
+    token, actor_id, template = _load_config()
+    body = _render_input(template, clean)
+    run = _run_data(_request(token, f"acts/{actor_id}/runs", body=body,
+                            query={"timeout": RUN_TIMEOUT_SECONDS, "maxTotalChargeUsd": "1"}))
+    run_id = _remote_id(run.get("id"))
+    deadline = time.monotonic() + RUN_TIMEOUT_SECONDS
+    finished = False
+    try:
+        while run.get("status") != "SUCCEEDED":
+            status = run.get("status")
+            if status in {"FAILED", "TIMED-OUT", "ABORTED"}:
+                finished = True
+                raise RuntimeError("The provider run did not complete. Check your provider console.")
+            if status not in {"READY", "RUNNING", "TIMING-OUT", "ABORTING"}:
+                raise RuntimeError("The provider returned an unexpected run status.")
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                raise RuntimeError("The search timed out. Check your provider console before retrying.")
+            time.sleep(min(POLL_SECONDS, remaining))
+            run = _run_data(_request(token, f"actor-runs/{run_id}"))
+        finished = True
+        dataset_id = _remote_id(run.get("defaultDatasetId"))
+        items = _request(token, f"datasets/{dataset_id}/items",
+                         query={"format": "json", "clean": "true", "limit": clean["limit"]})
+        if not isinstance(items, list) or any(not isinstance(item, dict) for item in items):
+            raise RuntimeError("The provider dataset must contain a JSON list of business records.")
+        return items[:clean["limit"]]
+    finally:
+        if not finished:
+            _abort(token, run_id)
