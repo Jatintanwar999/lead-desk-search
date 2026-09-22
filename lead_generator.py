@@ -138,3 +138,15 @@ def _request(token, endpoint, *, body=None, query=None):
         raise RuntimeError("Could not reach the provider." + extra) from None
     except (ValueError, UnicodeDecodeError):
         raise RuntimeError("The provider returned an invalid response.") from None
+
+
+def _remote_id(value):
+    if not isinstance(value, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,120}", value):
+        raise RuntimeError("The provider returned an invalid run or dataset reference.")
+    return value
+
+
+def _run_data(value):
+    if not isinstance(value, dict) or not isinstance(value.get("data"), dict):
+        raise RuntimeError("The provider returned an invalid run response.")
+    return value["data"]
