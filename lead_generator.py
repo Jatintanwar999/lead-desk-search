@@ -191,3 +191,32 @@ def _live_items(clean):
     finally:
         if not finished:
             _abort(token, run_id)
+
+
+def _website(value):
+    value = _text(value, 1000)
+    if not value:
+        return ""
+    if "://" not in value:
+        value = "https://" + value
+    try:
+        parsed = urlsplit(value)
+        _ = parsed.port
+        if (parsed.scheme not in {"http", "https"} or not parsed.hostname or parsed.username or parsed.password
+                or any(char.isspace() for char in value)):
+            return ""
+        return value
+    except ValueError:
+        return ""
+
+
+def _number(value, *, integer=False):
+    try:
+        number = float(value)
+        if isinstance(value, bool) or not math.isfinite(number) or number < 0:
+            return ""
+        if integer:
+            return int(number) if number.is_integer() else ""
+        return number if number <= 5 else ""
+    except (ValueError, TypeError, OverflowError):
+        return ""
