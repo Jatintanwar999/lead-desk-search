@@ -220,3 +220,23 @@ def _number(value, *, integer=False):
         return number if number <= 5 else ""
     except (ValueError, TypeError, OverflowError):
         return ""
+
+
+def _normalize(items, limit):
+    leads, seen = [], set()
+    for item in items:
+        name = _text(item.get("name") or item.get("title"), 200)
+        if not name or item.get("permanentlyClosed") or item.get("temporarilyClosed"):
+            continue
+        lead = {"name": name, "phone": _text(item.get("phone") or item.get("phoneUnformatted"), 80),
+                "website": _website(item.get("website")), "address": _text(item.get("address")),
+                "rating": _number(item.get("rating", item.get("totalScore"))),
+                "reviews": _number(item.get("reviews", item.get("reviewsCount")), integer=True)}
+        identity = (lead["name"].casefold(), lead["address"].casefold(), re.sub(r"\W", "", lead["phone"]))
+        if identity in seen:
+            continue
+        seen.add(identity)
+        leads.append(lead)
+        if len(leads) >= limit:
+            break
+    return leads
