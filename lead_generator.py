@@ -253,3 +253,17 @@ def search_leads(clean):
     else:
         items = _live_items(clean)
     return _normalize(items, clean["limit"])
+
+
+def csv_bytes(leads):
+    """Escape CSV cells so spreadsheet formulas stay literal text."""
+    def cell(value):
+        text = str(value if value is not None else "")
+        return "'" + text if text.lstrip().startswith(("=", "+", "-", "@")) or text.startswith(("\t", "\r", "\n")) else text
+
+    output = io.StringIO(newline="")
+    writer = csv.DictWriter(output, fieldnames=FIELDS)
+    writer.writeheader()
+    for lead in leads[:MAX_RESULTS]:
+        writer.writerow({field: cell(lead.get(field, "")) for field in FIELDS})
+    return output.getvalue().encode("utf-8-sig")
