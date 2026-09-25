@@ -240,3 +240,16 @@ def _normalize(items, limit):
         if len(leads) >= limit:
             break
     return leads
+
+
+def search_leads(clean):
+    clean = validate_search(clean)
+    if clean["mode"] == "demo":
+        items = [{"name": f"Example {clean['query']} {index:02}", "phone": "",
+                  "website": f"https://business-{index:02}.example",
+                  "address": f"{index} Fictional Lane, {clean['city']}",
+                  "rating": 4 + (index % 6) / 10, "reviews": index * 7}
+                 for index in range(1, clean["limit"] + 1)]
+    else:
+        items = _live_items(clean)
+    return _normalize(items, clean["limit"])
