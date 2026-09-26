@@ -33,3 +33,14 @@ class SearchTests(unittest.TestCase):
                        {"mode": "bulk"}, {"query": "a\nb"}, {"query": "a\ud800b"}, {"city": "x" * 121}):
             with self.subTest(change=change), self.assertRaises(ValueError):
                 self.clean(**change)
+
+    def test_recursive_template_preserves_integer_limit_and_json_text(self):
+        clean = self.clean(query='Book "repair"')
+        result = app._render_input({"terms": ["{{search}}"], "options": {"count": "{{limit}}"}}, clean)
+        self.assertEqual(result, {"terms": ['Book "repair" in Example City'], "options": {"count": 3}})
+        self.assertIsInstance(result["options"]["count"], int)
+        for template in ({"search": "{{search}}"}, {"count": "{{limit}}"},
+                         {"search": "{{query}}", "count": "{{limit}}"},
+                         {"search": "{{search}}", "count": "{{limit}}", "bad": "{{secret}}"}):
+            with self.subTest(template=template), self.assertRaises(ValueError):
+                app._render_input(template, clean)
