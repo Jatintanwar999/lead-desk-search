@@ -44,3 +44,28 @@ class SearchTests(unittest.TestCase):
                          {"search": "{{search}}", "count": "{{limit}}", "bad": "{{secret}}"}):
             with self.subTest(template=template), self.assertRaises(ValueError):
                 app._render_input(template, clean)
+
+    def test_basic_mapping_deduplication_and_limit(self):
+        items = [{"title": "Fixture", "phoneUnformatted": "+100", "website": "fixture.example",
+                  "address": "Somewhere", "totalScore": 4.5, "reviewsCount": 12},
+                 {"name": "fixture", "phone": "+1 00", "address": "Somewhere"},
+                 {"name": "Other", "website": "javascript:alert(1)", "rating": "NaN", "reviews": -1},
+                 {"name": "Closed", "permanentlyClosed": True},
+                 {"name": "Third"}]
+        leads = app._normalize(items, 2)
+        self.assertEqual([row["name"] for row in leads], ["Fixture", "Other"])
+        self.assertEqual(leads[0]["website"], "https://fixture.example")
+        self.assertEqual(leads[1]["rating"], "")
+        self.assertEqual(leads[1]["website"], "")
+        self.assertEqual(leads[1]["reviews"], "")
+        self.assertEqual(set(leads[0]), set(app.FIELDS))
+
+    def test_csv_preserves_unicode_and_neutralizes_formulas(self):
+        content = app.csv_bytes([{"name": " =SUM(1,2)", "phone": "+123", "address": "Café",
+                                  "website": "@link", "rating": 4, "reviews": 10}])
+        self.assertTrue(content.startswith(b"\xef\xbb\xbf"))
+        row = next(csv.DictReader(io.StringIO(content.decode("utf-8-sig"))))
+        self.assertEqual(row["name"], "' =SUM(1,2)")
+        self.assertEqual(row["phone"], "'+123")
+        self.assertEqual(row["address"], "Café")
+        self.assertEqual(row["website"], "'@link")
