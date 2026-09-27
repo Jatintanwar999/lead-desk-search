@@ -69,3 +69,33 @@ class SearchTests(unittest.TestCase):
         self.assertEqual(row["phone"], "'+123")
         self.assertEqual(row["address"], "Café")
         self.assertEqual(row["website"], "'@link")
+
+
+class ProviderTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.config_path = Path(self.temp.name) / "apify_config.local.json"
+        config_patch = patch.object(app, "CONFIG_PATH", self.config_path)
+        config_patch.start()
+        self.addCleanup(config_patch.stop)
+        env_patch = patch.dict(app.os.environ, {}, clear=True)
+        env_patch.start()
+        self.addCleanup(env_patch.stop)
+        self.clean = app.validate_search({"query": "dentist", "city": "Example City", "mode": "live", "limit": 2})
+
+    def config(self):
+        self.config_path.write_text(json.dumps({"api_token": "fixture-token", "actor_id": "fixture-actor",
+                                               "input_template": {"search": "{{search}}", "count": "{{limit}}"}}))
+
+    def test_missing_config_is_actionable_and_environment_overrides_local_values(self):
+        with self.assertRaisesRegex(ValueError, "APIFY_API_TOKEN"):
+            app.search_leads(self.clean)
+        self.config()
+        with patch.dict(app.os.environ, {"APIFY_API_TOKEN": "environment-token", "APIFY_ACTOR_ID": "owner/custom"}):
+            token, actor, _ = app._load_config()
+        self.assertEqual(token, "environment-token")
+        self.assertEqual(actor, "owner~custom")
+        with patch.dict(app.os.environ, {"APIFY_ACTOR_ID": "https://invalid.example/actor"}):
+            with self.assertRaisesRegex(ValueError, "valid APIFY_ACTOR_ID"):
+                app._load_config()
