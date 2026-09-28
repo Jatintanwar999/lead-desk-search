@@ -99,3 +99,16 @@ class ProviderTests(unittest.TestCase):
         with patch.dict(app.os.environ, {"APIFY_ACTOR_ID": "https://invalid.example/actor"}):
             with self.assertRaisesRegex(ValueError, "valid APIFY_ACTOR_ID"):
                 app._load_config()
+
+    def test_live_search_polls_and_limits_dataset_and_output(self):
+        self.config()
+        replies = [{"data": {"id": "run-test", "status": "RUNNING"}},
+                   {"data": {"id": "run-test", "status": "SUCCEEDED", "defaultDatasetId": "dataset-test"}},
+                   [{"name": "One"}, {"name": "Two"}, {"name": "Three"}]]
+        with patch.object(app, "_request", side_effect=replies) as request, patch.object(app.time, "sleep"):
+            leads = app.search_leads(self.clean)
+        self.assertEqual(len(leads), 2)
+        self.assertEqual(request.call_args_list[0].kwargs["body"]["count"], 2)
+        self.assertEqual(request.call_args_list[0].kwargs["query"]["maxTotalChargeUsd"], "1")
+        self.assertEqual(request.call_args_list[-1].kwargs["query"]["limit"], 2)
+        self.assertEqual(len(request.call_args_list), 3)
