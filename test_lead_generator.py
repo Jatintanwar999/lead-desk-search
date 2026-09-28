@@ -112,3 +112,21 @@ class ProviderTests(unittest.TestCase):
         self.assertEqual(request.call_args_list[0].kwargs["query"]["maxTotalChargeUsd"], "1")
         self.assertEqual(request.call_args_list[-1].kwargs["query"]["limit"], 2)
         self.assertEqual(len(request.call_args_list), 3)
+
+    def test_timeout_requests_abort_without_starting_another_run(self):
+        self.config()
+        with patch.object(app, "_request", side_effect=[{"data": {"id": "run-test", "status": "RUNNING"}}, {}]) as request, \
+                patch.object(app.time, "monotonic", side_effect=[0, 121]):
+            with self.assertRaisesRegex(RuntimeError, "timed out"):
+                app.search_leads(self.clean)
+        self.assertEqual(request.call_args_list[-1].args[1], "actor-runs/run-test/abort")
+        self.assertEqual(len(request.call_args_list), 2)
+
+    def test_failed_run_and_invalid_remote_reference_are_safe_errors(self):
+        self.config()
+        for run in ({"id": "run-test", "status": "FAILED"}, {"id": "../private", "status": "RUNNING"}):
+            with self.subTest(run=run), patch.object(app, "_request", return_value={"data": run}):
+                with self.assertRaises(RuntimeError) as raised:
+                    app.search_leads(self.clean)
+                self.assertNotIn("fixture-token", str(raised.exception))
+                self.assertNotIn("../private", str(raised.exception))
