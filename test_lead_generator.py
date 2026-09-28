@@ -130,3 +130,29 @@ class ProviderTests(unittest.TestCase):
                     app.search_leads(self.clean)
                 self.assertNotIn("fixture-token", str(raised.exception))
                 self.assertNotIn("../private", str(raised.exception))
+
+    def test_http_uses_header_credentials_and_does_not_echo_error_content(self):
+        response = Mock()
+        response.__enter__ = Mock(return_value=response)
+        response.__exit__ = Mock(return_value=False)
+        response.read.return_value = b'{"data": {}}'
+        opener = Mock()
+        opener.open.return_value = response
+        with patch.object(app, "build_opener", return_value=opener):
+            app._request("fixture-token", "acts/fixture-actor/runs", body={})
+        request = opener.open.call_args.args[0]
+        self.assertEqual(request.get_header("Authorization"), "Bearer fixture-token")
+        self.assertNotIn("fixture-token", request.full_url)
+        error = HTTPError("https://api.apify.com/private", 401, "fixture-token", {}, io.BytesIO(b"private actor and key"))
+        opener.open.side_effect = error
+        with patch.object(app, "build_opener", return_value=opener), self.assertRaisesRegex(RuntimeError, "HTTP 401") as raised:
+            app._request("fixture-token", "anything")
+        self.assertNotIn("fixture-token", str(raised.exception))
+        self.assertNotIn("private", str(raised.exception))
+        opener.open.side_effect = URLError("fixture-token private URL")
+        with patch.object(app, "build_opener", return_value=opener), self.assertRaisesRegex(RuntimeError, "run may have started"):
+            app._request("fixture-token", "anything", body={})
+
+
+if __name__ == "__main__":
+    unittest.main()
