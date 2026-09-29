@@ -54,3 +54,22 @@ def _authority(value: str, default_port: int) -> tuple[str, int]:
             or parsed.path or parsed.query or parsed.fragment):
         raise ValueError("Invalid authority")
     return _normalize_host(host), port
+
+
+def _same_origin_loopback(origin: str, host_header: str, expected_port: int) -> bool:
+    if not origin:
+        return False
+    try:
+        parsed = urlsplit(origin)
+        if (parsed.scheme.casefold() != "http" or parsed.username is not None
+                or parsed.password is not None or parsed.path or parsed.query
+                or parsed.fragment or not parsed.hostname):
+            return False
+        origin_host = _normalize_host(parsed.hostname)
+        origin_port = parsed.port if parsed.port is not None else 80
+        request_host, request_port = _authority(host_header, 80)
+    except ValueError:
+        return False
+    return (origin_host == request_host
+            and origin_port == request_port == expected_port
+            and _is_loopback_host(origin_host))
