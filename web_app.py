@@ -81,3 +81,36 @@ class LeadDeskServer(ThreadingHTTPServer):
         super().__init__(("127.0.0.1", port), Handler)
         self.search_lock = threading.Lock()
         self.export: tuple[str, bytes] | None = None
+
+
+class Handler(BaseHTTPRequestHandler):
+    server_version = "LeadDesk/1.0"
+
+    def setup(self):
+        super().setup()
+        self.connection.settimeout(15)
+
+    def log_message(self, *_args):
+        # Requests can contain private search terms and download tokens.
+        return
+
+    def _send(self, content: bytes, content_type: str, status: int = 200, download: bool = False):
+        self.send_response(status)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(content)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Content-Security-Policy", "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'")
+        if download:
+            self.send_header("Content-Disposition", 'attachment; filename="leads.csv"')
+        self.end_headers()
+        try:
+            self.wfile.write(content)
+        except (ConnectionError, OSError):
+            pass
+
+    def _json(self, payload, status: int = 200):
+        self._send(json.dumps(payload, ensure_ascii=False, allow_nan=False).encode("utf-8"),
+                   "application/json; charset=utf-8", status)
