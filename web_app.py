@@ -73,3 +73,11 @@ def _same_origin_loopback(origin: str, host_header: str, expected_port: int) -> 
     return (origin_host == request_host
             and origin_port == request_port == expected_port
             and _is_loopback_host(origin_host))
+
+
+class LeadDeskServer(ThreadingHTTPServer):
+    """One active search and one in-memory export for this local workspace."""
+    def __init__(self, port: int = 8767):
+        super().__init__(("127.0.0.1", port), Handler)
+        self.search_lock = threading.Lock()
+        self.export: tuple[str, bytes] | None = None
