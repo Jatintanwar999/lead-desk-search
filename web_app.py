@@ -114,3 +114,14 @@ class Handler(BaseHTTPRequestHandler):
     def _json(self, payload, status: int = 200):
         self._send(json.dumps(payload, ensure_ascii=False, allow_nan=False).encode("utf-8"),
                    "application/json; charset=utf-8", status)
+
+    def _local(self) -> bool:
+        try:
+            host, port = _authority(self.headers.get("Host", ""), 80)
+            valid = (ipaddress.ip_address(self.client_address[0]).is_loopback
+                     and _is_loopback_host(host) and port == self.server.server_port)
+        except (TypeError, ValueError):
+            valid = False
+        if not valid:
+            self._json({"error": "Use the local dashboard address."}, 403)
+        return valid
