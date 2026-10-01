@@ -153,3 +153,54 @@ class Handler(BaseHTTPRequestHandler):
             self._send(export[1], "text/csv; charset=utf-8", download=True)
         else:
             self._json({"error": "Not found."}, 404)
+
+    def do_POST(self):
+        if not self._local():
+            return
+        if not _same_origin_loopback(self.headers.get("Origin", ""),
+                                     self.headers.get("Host", ""), self.server.server_port):
+            self._json({"error": "A matching local Origin is required."}, 403)
+            return
+        if (self.headers.get_content_type() != "application/json"
+                or self.headers.get_content_charset("utf-8").lower() != "utf-8"):
+            self._json({"error": "Send JSON encoded as UTF-8."}, 415)
+            return
+        if self.path not in {"/api/preview", "/api/search"}:
+            self._json({"error": "Not found."}, 404)
+            return
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+            if self.headers.get("Transfer-Encoding") or not 0 < length <= MAX_BODY:
+                raise ValueError("Send a JSON request of at most 4096 bytes.")
+            try:
+                payload = json.loads(self.rfile.read(length).decode("utf-8"))
+            except (UnicodeDecodeError, json.JSONDecodeError, RecursionError):
+                raise ValueError("Send a valid JSON object.") from None
+            clean = lead_generator.validate_search(payload)
+        except ValueError as exc:
+            self._json({"error": str(exc)}, 400)
+            return
+        except TimeoutError:
+            self._json({"error": "Request timed out. Try again."}, 408)
+            return
+        if self.path == "/api/preview":
+            self._json(lead_generator.preview_search(clean))
+            return
+        if not self.server.search_lock.acquire(blocking=False):
+            self._json({"error": "A search is already running. Wait for it to finish."}, 409)
+            return
+        try:
+            self.server.export = None
+            leads = lead_generator.search_leads(clean)
+            token = secrets.token_urlsafe(24)
+            self.server.export = (token, lead_generator.csv_bytes(leads))
+            self._json({"leads": leads, "count": len(leads), "mode": clean["mode"],
+                        "download_url": f"/api/export.csv?result={token}"})
+        except ValueError as exc:
+            self._json({"error": str(exc)}, 400)
+        except RuntimeError as exc:
+            self._json({"error": str(exc)}, 502)
+        except Exception:
+            self._json({"error": "Search failed. Check your local configuration and try again."}, 500)
+        finally:
+            self.server.search_lock.release()
