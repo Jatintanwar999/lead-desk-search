@@ -125,3 +125,31 @@ class Handler(BaseHTTPRequestHandler):
         if not valid:
             self._json({"error": "Use the local dashboard address."}, 403)
         return valid
+
+    def do_GET(self):
+        if not self._local():
+            return
+        try:
+            path = urlsplit(self.path)
+        except ValueError:
+            self._json({"error": "Invalid request path."}, 400)
+            return
+        if path.path in STATIC:
+            name, content_type = STATIC[path.path]
+            try:
+                content = (WEB / name).read_bytes()
+            except OSError:
+                self._json({"error": "Dashboard asset is missing."}, 500)
+                return
+            self._send(content, content_type)
+        elif path.path == "/api/config":
+            self._json({"max_results": lead_generator.MAX_RESULTS})
+        elif path.path == "/api/export.csv":
+            export = self.server.export
+            token = parse_qs(path.query).get("result", [""])[0]
+            if not export or not token.isascii() or not secrets.compare_digest(token, export[0]):
+                self._json({"error": "Run a search to create a new CSV download."}, 404)
+                return
+            self._send(export[1], "text/csv; charset=utf-8", download=True)
+        else:
+            self._json({"error": "Not found."}, 404)
