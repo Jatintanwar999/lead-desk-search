@@ -204,3 +204,21 @@ class Handler(BaseHTTPRequestHandler):
             self._json({"error": "Search failed. Check your local configuration and try again."}, 500)
         finally:
             self.server.search_lock.release()
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Run Lead desk locally")
+    parser.add_argument("--port", type=int, default=8767)
+    args = parser.parse_args()
+    if not 1 <= args.port <= 65535:
+        parser.error("Port must be between 1 and 65535.")
+    with LeadDeskServer(args.port) as server:
+        print(f"Lead desk: http://127.0.0.1:{server.server_port}/", flush=True)
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            pass
+
+
+if __name__ == "__main__":
+    main()
