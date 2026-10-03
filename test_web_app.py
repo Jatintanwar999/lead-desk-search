@@ -39,3 +39,20 @@ class DashboardTests(unittest.TestCase):
         payload = {"query": "Bakeries", "city": "Example City", "limit": 3, "mode": "demo"}
         payload.update(kwargs)
         return json.dumps(payload)
+
+    def test_preview_and_demo_csv_without_network(self):
+        with patch("urllib.request.OpenerDirector.open", side_effect=AssertionError("Network used")):
+            status, _, body = self.request("POST", "/api/preview", self.search_body())
+            self.assertEqual(status, 200)
+            self.assertIn("Bakeries", json.loads(body)["search_text"])
+            status, _, body = self.request("POST", "/api/search", self.search_body())
+        self.assertEqual(status, 200)
+        result = json.loads(body)
+        self.assertEqual(result["mode"], "demo")
+        self.assertEqual(result["count"], 3)
+        status, headers, csv_content = self.request("GET", result["download_url"])
+        self.assertEqual(status, 200)
+        self.assertIn("attachment", headers["Content-Disposition"])
+        rows = list(csv.DictReader(io.StringIO(csv_content.decode("utf-8-sig"))))
+        self.assertEqual(len(rows), 3)
+        self.assertEqual(rows[0]["name"], result["leads"][0]["name"])
