@@ -56,3 +56,21 @@ class DashboardTests(unittest.TestCase):
         rows = list(csv.DictReader(io.StringIO(csv_content.decode("utf-8-sig"))))
         self.assertEqual(len(rows), 3)
         self.assertEqual(rows[0]["name"], result["leads"][0]["name"])
+
+    def test_invalid_host_and_origin_cannot_start_provider(self):
+        with patch("lead_generator.search_leads") as search:
+            for headers in [{"Host": f"attacker.example:{self.port}"},
+                            {"Host": "127.0.0.1:1"},
+                            {"Origin": "https://attacker.example"},
+                            {"Origin": "null"}, {"Origin": ""},
+                            {"Origin": self.origin + "/unexpected"}]:
+                with self.subTest(headers=headers):
+                    self.assertEqual(self.request("POST", "/api/search", self.search_body(mode="live"), headers)[0], 403)
+            search.assert_not_called()
+
+    def test_invalid_inputs_and_content_types(self):
+        for body in ["null", "[]", "{", self.search_body(limit=26), self.search_body(limit=True)]:
+            self.assertEqual(self.request("POST", "/api/search", body)[0], 400)
+        self.assertEqual(self.request("POST", "/api/search", self.search_body(),
+                                     {"Content-Type": "text/plain"})[0], 415)
+        self.assertEqual(self.request("POST", "/api/search", "x" * 4097)[0], 400)
