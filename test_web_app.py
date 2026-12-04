@@ -85,3 +85,17 @@ class DashboardTests(unittest.TestCase):
         status, _, body = self.request("GET", "/api/config")
         self.assertEqual(status, 200)
         self.assertEqual(json.loads(body), {"max_results": 25})
+
+    def test_export_requires_current_result_token(self):
+        _, _, body = self.request("POST", "/api/search", self.search_body())
+        old_url = json.loads(body)["download_url"]
+        self.request("POST", "/api/search", self.search_body())
+        self.assertEqual(self.request("GET", old_url)[0], 404)
+        self.assertEqual(self.request("GET", "/api/export.csv?result=wrong")[0], 404)
+        self.assertEqual(self.request("GET", "/api/export.csv?result=%C3%A9")[0], 404)
+
+    def test_parallel_search_rejected(self):
+        with self.server.search_lock:
+            with patch("lead_generator.search_leads") as search:
+                self.assertEqual(self.request("POST", "/api/search", self.search_body())[0], 409)
+                search.assert_not_called()
