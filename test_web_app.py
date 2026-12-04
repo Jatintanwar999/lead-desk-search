@@ -74,3 +74,14 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual(self.request("POST", "/api/search", self.search_body(),
                                      {"Content-Type": "text/plain"})[0], 415)
         self.assertEqual(self.request("POST", "/api/search", "x" * 4097)[0], 400)
+
+    def test_static_allowlist_and_no_private_config_route(self):
+        for path in ["/../README.md", "/apify_config.local.json", "/api/admin", "/api/history"]:
+            self.assertEqual(self.request("GET", path)[0], 404)
+        status, headers, body = self.request("GET", "/")
+        self.assertEqual(status, 200)
+        self.assertIn(b"Lead desk", body)
+        self.assertIn("frame-ancestors 'none'", headers["Content-Security-Policy"])
+        status, _, body = self.request("GET", "/api/config")
+        self.assertEqual(status, 200)
+        self.assertEqual(json.loads(body), {"max_results": 25})
