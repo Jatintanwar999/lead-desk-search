@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="A workspace for planning and exporting local business leads.">
+  <title>Workspace | Lead desk</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#workspace">Skip to content</a>
+  <header class="app-header">
+    <div class="header-inner">
+      <a class="brand" href="/" aria-label="Lead desk home">
+        <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span></span>
+        <span>Lead desk</span>
+      </a>
+      <nav class="app-nav" aria-label="Main navigation"><a class="active" href="/" aria-current="page">Workspace</a></nav>
+    </div>
+  </header>
+  <main id="workspace" class="shell">
+    <section class="intro" aria-labelledby="page-title">
+      <div><h1 id="page-title">Your next lead list</h1><p class="lede">Define your market, review the search, and build a list ready for outreach.</p></div>
+      <div class="header-status"><span class="status-dot" aria-hidden="true"></span><span id="header-status-text">Workspace ready</span></div>
+    </section>
+    <p id="error" class="message" role="alert" hidden></p>
+    <section class="workspace-grid" aria-label="Lead search workspace">
+      <form id="search-form" class="panel search-panel" novalidate>
+        <div class="panel-heading"><h2 id="search-heading">New search</h2><span class="panel-note">Plan before you generate</span></div>
+        <fieldset id="search-controls" class="search-controls">
+          <legend class="sr-only">Search details</legend>
+          <div class="form-section">
+            <div class="field">
+              <label for="query">Business type <span class="required">Required</span></label>
+              <input id="query" name="query" type="text" value="Coffee shops" required minlength="2" maxlength="120" autocomplete="off" aria-describedby="query-help">
+              <p id="query-help" class="field-help">Enter the business category or service you want to find.</p>
+            </div>
+          </div>
+          <div class="form-section">
+            <div class="section-row"><h3>Location</h3></div>
+            <div class="field">
+              <label for="city">City <span class="required">Required</span></label>
+              <input id="city" name="city" type="text" value="Austin" required minlength="2" maxlength="120" autocomplete="address-level2">
+            </div>
+          </div>
+          <div class="form-section">
+            <div class="field-grid two-up">
+              <div class="field">
+                <label for="limit">Leads to export</label>
+                <input id="limit" name="limit" type="number" value="10" min="1" max="25" step="1" required inputmode="numeric" aria-describedby="limit-help">
+                <p id="limit-help" class="field-help">Choose 1 to <span id="result-limit">25</span> results.</p>
+              </div>
+              <div class="field">
+                <label for="mode">Data source</label>
+                <select id="mode" name="mode" aria-describedby="source-note"><option value="demo">Fictional demo</option><option value="live">Live search</option></select>
+              </div>
+            </div>
+          </div>
+          <p id="source-note" class="source-note">Demo uses fictional businesses. No credentials or network requests are needed.</p>
+          <div class="form-actions"><button id="preview-button" type="button" class="button button-secondary">Preview search</button><button id="search-button" type="submit" class="button button-primary">Load demo results</button></div>
+          <p class="action-note">Preview the search terms and location before generating leads.</p>
+        </fieldset>
+      </form>
+      <aside class="right-rail" aria-label="Search preview and status">
+        <section class="panel preview-panel" aria-labelledby="preview-title">
+          <div class="panel-heading"><h2 id="preview-title">Preview your run</h2></div>
+          <div id="preview-empty" class="empty-state"><p>Enter a business type and city, then preview the search before you run it.</p></div>
+          <div id="preview" hidden>
+            <div class="plan-banner"><span aria-hidden="true">✓</span><span>Ready to review</span></div>
+            <dl class="plan-list">
+              <div><dt>Search phrase</dt><dd id="preview-text"></dd></div>
+              <div><dt>Location</dt><dd id="preview-location"></dd></div>
+              <div><dt>Results requested</dt><dd id="preview-count"></dd></div>
+              <div><dt>Data source</dt><dd id="preview-source"></dd></div>
+            </dl>
+            <p id="preview-detail" class="preview-footnote"></p>
+          </div>
+        </section>
+        <section class="panel run-panel" aria-labelledby="run-title">
+          <div class="panel-heading"><h2 id="run-title">Search status</h2></div>
+          <p id="status" class="run-message" role="status" aria-live="polite">Ready to generate leads. The selected demo uses fictional businesses.</p>
+        </section>
+      </aside>
+    </section>
+    <section id="results" class="panel leads-panel" aria-labelledby="results-heading" aria-busy="false">
+      <div class="panel-heading"><div><h2 id="results-heading">Search results</h2><p id="results-description" class="panel-note">Your latest search appears here.</p></div><a id="download" class="button button-secondary" download hidden>Download CSV</a></div>
+      <div id="empty-state" class="empty-state"><p class="empty-title">No leads generated yet.</p><p>Run a search to review business details and download your list.</p></div>
+      <div id="table-wrap" class="table-wrap" role="region" aria-label="Business results table" tabindex="0" hidden>
+        <table><caption class="sr-only">Businesses from the latest search</caption><thead><tr><th scope="col">Business</th><th scope="col">Phone</th><th scope="col">Website</th><th scope="col">Address</th><th scope="col">Rating</th><th scope="col">Reviews</th></tr></thead><tbody id="results-body"></tbody></table>
+      </div>
+    </section>
+  </main>
+  <footer class="app-footer"><span>Lead desk</span><span>Business research for your next conversation</span></footer>
+  <noscript><p class="noscript">Enable JavaScript to use the search workspace.</p></noscript>
+</body>
+</html>
