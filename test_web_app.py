@@ -99,3 +99,16 @@ class DashboardTests(unittest.TestCase):
             with patch("lead_generator.search_leads") as search:
                 self.assertEqual(self.request("POST", "/api/search", self.search_body())[0], 409)
                 search.assert_not_called()
+
+    def test_malformed_request_path_is_rejected(self):
+        self.assertEqual(self.request("GET", "http://[", headers={"Host": f"127.0.0.1:{self.port}"})[0], 400)
+
+    def test_provider_errors_never_expose_unexpected_details(self):
+        with patch("lead_generator.search_leads", side_effect=OSError("sensitive-provider-detail")):
+            status, _, body = self.request("POST", "/api/search", self.search_body())
+        self.assertEqual(status, 500)
+        self.assertNotIn(b"sensitive-provider-detail", body)
+
+
+if __name__ == "__main__":
+    unittest.main()
